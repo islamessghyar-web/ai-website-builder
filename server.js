@@ -1,57 +1,60 @@
-import express from 'express';
-import cors from 'cors';
-import dotenv from 'dotenv';
-import { GoogleGenerativeAI } from '@google/generative-ai';
-
-dotenv.config();
+const express = require('express');
+const path = require('path');
+const { GoogleGenerativeAI } = require('@google/generative-ai');
+require('dotenv').config();
 
 const app = express();
-app.use(cors());
+
 app.use(express.json());
-app.use(express.static('public'));
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+// تقديم الملفات الثابتة بشكل صحيح على Vercel
+app.use(express.static(path.join(process.cwd(), 'public')));
 
-app.post('/generate', async (req, res) => {
-  try {
-    const { prompt } = req.body;
-
-    if (!prompt) {
-      return res.status(400).json({ error: 'الرجاء إدخال وصف للموقع' });
-    }
-
-    const systemInstruction = `
-      أنت خبير في بناء واجهات وتطبيقات الويب. 
-      المطلوب منك إنشاء كود HTML متكامل تماماً يحتوي على التنسيقات (CSS داخلي) والمنطق (JavaScript داخلي) بناءً على طلب المستخدم.
-      
-      شروط إجبارية:
-      1. أرجع فقط كود الويب الصريح داخل وسم HTML دون أي شروحات أو نصوص جانبية أو أوسمة markdown مثل \`\`\`html.
-      2. يجب أن يحتوي الكود على Tailwind CSS عبر CDN لتوفير تصميم عصري وجميل فوراً:
-         <script src="https://cdn.tailwindcss.com"></script>
-      3. أضف أي مكتبة تحتاجها (مثل FontAwesome للأيقونات) ليكون التصميم متكاملاً.
-      4. الكود يجب أن يكون شاملاً وجاهزاً للعمل مباشرة داخل iframe.
-    `;
-
-    const model = genAI.getGenerativeModel({ 
-      model: 'gemini-3.5-flash',
-      systemInstruction: systemInstruction 
-    });
-
-    const result = await model.generateContent(prompt);
-    let generatedCode = result.response.text();
-    
-    // تنظيف الكود من أوسمة الماركداون
-    generatedCode = generatedCode.replace(/```html/g, '').replace(/```/g, '').trim();
-
-    res.json({ code: generatedCode });
-
-  } catch (error) {
-    console.error('Error:', error);
-    res.status(500).json({ error: 'حدث خطأ أثناء إنشاء الموقع' });
-  }
+// مسار الصفحة الرئيسية
+app.get('/', (req, res) => {
+    res.sendFile(path.join(process.cwd(), 'public', 'index.html'));
 });
 
+// تهيئة Gemini API
+const apiKey = process.env.GEMINI_API_KEY;
+const genAI = apiKey ? new GoogleGenerativeAI(apiKey) : null;
+
+// مسار إنشاء الموقع بالذكاء الاصطناعي
+app.post('/generate', async (req, res) => {
+    try {
+        if (!genAI) {
+            return res.status(500).json({ error: 'مفتاح GEMINI_API_KEY غير مضاف في إعدادات البيئة (Environment Variables).' });
+        }
+
+        const { prompt } = req.body;
+        if (!prompt) {
+            return res.status(400).json({ error: 'يرجى تقديم وصف للموقع.' });
+        }
+
+        // استخدام نموذج gemini-1.5-flash لسرعته وملاءمته للمواقع
+        const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+
+        const fullPrompt = `أنت مطور مواقع محترف. انشئ كود HTML كامل مع CSS و JavaScript مدمجين داخله لبناء هذا الموقع: ${prompt}. قم بإرجاع كود HTML فقط بدون أي شرح أو كلام جانبي.`;
+
+        const result = await model.generateContent(fullPrompt);
+        let generatedCode = result.response.text();
+
+        // تنظيف الكود من أوسمة الماركداون إذا وجدت
+        generatedCode = generatedCode.replace(/```html/gi, '').replace(/```/g, '').trim();
+
+        res.json({ code: generatedCode });
+
+    } catch (error) {
+        console.error('Error generating website:', error);
+        res.status(500).json({ error: 'حدث خطأ أثناء إنشاء الموقع.' });
+    }
+});
+
+// تشغيل السيرفر محلياً
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
-});module.exports = app;
+    console.log(`🚀 Server running on http://localhost:${PORT}`);
+});
+
+// ⚠️ سطر مهم جداً ليعمل السيرفر على Vercel Serverless
+module.exports = app;

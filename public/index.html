@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>منصة إنشاء المواقع بالذكاء الاصطناعي</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { background-color: #0f172a; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+    iframe { background-color: #ffffff; border-radius: 8px; }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800 p-4 flex justify-between items-center bg-slate-900">
+    <h1 class="text-xl font-bold text-indigo-400 flex items-center gap-2">
+      <i class="fa-solid fa-wand-magic-sparkles"></i> صانع المواقع الفوري
+    </h1>
+    <span class="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-3 py-1 rounded-full">
+      مدعوم بـ Gemini 2.5 Flash
+    </span>
+  </header>
+
+  <!-- Main Container -->
+  <div class="flex-1 flex overflow-hidden">
+
+    <!-- Control Panel / Chat Section -->
+    <div class="w-1/3 border-l border-slate-800 p-4 flex flex-col gap-4 bg-slate-900/50">
+      <label class="text-sm font-medium text-slate-300">صف موقعك المطلوب:</label>
+      <textarea id="promptInput" rows="6" 
+        class="w-full bg-slate-800 border border-slate-700 rounded-lg p-3 text-sm text-slate-100 focus:outline-none focus:border-indigo-500 resize-none"
+        placeholder="مثال: اكتب لي موقعاً تعليماً، يحتوي على دروس مادة الرياضيات وشرح تفصيلي مع خيارات للتصفح بتصميم عصري..."></textarea>
+
+      <button id="generateBtn" onclick="generateWebsite()" 
+        class="bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2 px-4 rounded-lg flex items-center justify-center gap-2 transition">
+        <i class="fa-solid fa-bolt"></i> إنشئ الموقع الآن
+      </button>
+
+      <!-- Status Indicator -->
+      <div id="status" class="hidden text-xs text-indigo-300 flex items-center gap-2 mt-2">
+        <i class="fa-solid fa-spinner fa-spin"></i> جاري الذكاء الاصطناعي لكتابة الأكواد ومعاينتها...
+      </div>
+    </div>
+
+    <!-- Live Preview Section -->
+    <div class="w-2/3 p-4 flex flex-col bg-slate-950">
+      <div class="flex justify-between items-center mb-3">
+        <span class="text-xs text-slate-400 flex items-center gap-2">
+          <i class="fa-solid fa-desktop"></i> المعاينة الحية (Live Preview)
+        </span>
+
+        <!-- Action Buttons (Download & Copy) -->
+        <div id="actionButtons" class="hidden flex items-center gap-2">
+          <button onclick="copyCode()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-3 py-1.5 rounded-md flex items-center gap-1.5 transition border border-slate-700">
+            <i class="fa-regular fa-copy"></i> نسخ الكود
+          </button>
+          <button onclick="downloadCode()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3 py-1.5 rounded-md flex items-center gap-1.5 transition font-medium shadow">
+            <i class="fa-solid fa-download"></i> تحميل الموقع (index.html)
+          </button>
+        </div>
+      </div>
+
+      <iframe id="previewFrame" class="w-full flex-1 border-0 shadow-2xl"></iframe>
+    </div>
+
+  </div>
+
+  <script>
+    let currentGeneratedCode = "";
+
+    async function generateWebsite() {
+      const prompt = document.getElementById('promptInput').value;
+      const status = document.getElementById('status');
+      const btn = document.getElementById('generateBtn');
+      const iframe = document.getElementById('previewFrame');
+      const actionButtons = document.getElementById('actionButtons');
+
+      if (!prompt.trim()) {
+        alert('الرجاء كتابة وصف للموقع أولاً');
+        return;
+      }
+
+      status.classList.remove('hidden');
+      btn.disabled = true;
+
+      try {
+        const response = await fetch('/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt })
+        });
+
+        const data = await response.json();
+
+        if (data.code) {
+          currentGeneratedCode = data.code;
+          iframe.srcdoc = currentGeneratedCode;
+          actionButtons.classList.remove('hidden'); // إظهار أزرار التحميل
+        } else {
+          alert('حدث خطأ: ' + (data.error || 'لم يتم إرجاع كود'));
+        }
+      } catch (err) {
+        alert('فشل الاتصال بالخادم');
+      } finally {
+        status.classList.add('hidden');
+        btn.disabled = false;
+      }
+    }
+
+    // دالة تحميل الموقع كملف HTML مستقل
+    function downloadCode() {
+      if (!currentGeneratedCode) return;
+      
+      const blob = new Blob([currentGeneratedCode], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'index.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // دالة نسخ كود الـ HTML
+    function copyCode() {
+      if (!currentGeneratedCode) return;
+      
+      navigator.clipboard.writeText(currentGeneratedCode).then(() => {
+        alert('تم نسخ كود الـ HTML بنجاح إلى الحافظة!');
+      });
+    }
+  </script>
+</body>
+</html>
